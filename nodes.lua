@@ -1,6 +1,6 @@
 local S = core.get_translator(core.get_current_modname())
 
-local function smoke(pos, node, clicker, enable)
+local function smoke(pos, enable)
 	local meta = core.get_meta(pos)
 	local handler = meta:get_int("sound")
 	local particle = meta:get_int("smoke")
@@ -87,12 +87,12 @@ for f, d in ipairs(flame_types) do
 			},
 		},
 
-		on_rightclick = function(pos, node, clicker)
-			smoke(pos, node, clicker, true)
+		on_rightclick = function(pos)
+			smoke(pos, true)
 		end,
 
 		on_destruct = function(pos)
-			smoke(pos, nil, nil, false)
+			smoke(pos, false)
 			core.sound_play("fire_extinguish_flame", {
 				pos = pos,
 				max_hear_distance = 5,
