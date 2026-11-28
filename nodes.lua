@@ -85,61 +85,84 @@ core.register_lbm({
 	end,
 })
 
--- flame types
-local flame_types = {
-	green = S("Green"),
-	yellow = S("Yellow"),
-	black = S("Black"),
-	orange = S("Orange"),
-	cyan = S("Cyan"),
-	magenta = S("Magenta"),
-	purple = S("Purple"),
-	blue = S("Blue"),
-	red = S("Red"),
-	frosted = S("Frosted"),
+local fire_color_override = {
+	frosted = "A4B0BE",
 }
 
-for f, d in pairs(flame_types) do
-	core.register_node("abriflame:" .. f .. "_fire", {
-		inventory_image = f .. "_fire_inv.png",
-		wield_image = f .. "_fire_inv.png",
-		description = S("@1 Fire", d),
-		drawtype = "firelike",
-		paramtype = "light",
-		groups = { dig_immediate = 3, not_in_creative_inventory = 1, abriflame_fire = 1 },
-		is_ground_content = false,
-		sunlight_propagates = true,
-		buildable_to = true,
-		walkable = false,
-		light_source = 14,
-		waving = 1,
-		drop = "",
-		tiles = {
-			{
-				name = f .. "_fire_animated.png",
-				animation = {
-					type = "vertical_frames",
-					aspect_w = 16,
-					aspect_h = 16,
-					length = 1.5,
-				},
-			},
-		},
-
-		on_rightclick = function(pos)
-			toggle_smoke(pos)
-		end,
-
-		on_destruct = function(pos)
-			stop_smoke(pos)
-			core.sound_play("fire_extinguish_flame", {
-				pos = pos,
-				max_hear_distance = 5,
-				gain = 0.25,
-			})
-		end,
-	})
+local palette = "[combine:16x16:"
+for k, v in ipairs(abriglass.glass_list) do
+	local color = fire_color_override[v[1]] or v[3]
+	palette = palette .. ":" .. (k - 1) .. ",0=[combine\\:1x1\\^[noalpha\\^[colorize\\:#" .. color .. "\\:255"
 end
+
+local fire_animation = {
+	type = "vertical_frames",
+	aspect_w = 16,
+	aspect_h = 16,
+	length = 1.5,
+}
+local inv_image = "abriflame_fire_inv.png^[multiply:#FF6103^abriflame_fire_overlay_inv.png"
+
+core.register_node("abriflame:fire_hardware", {
+	inventory_image = inv_image,
+	wield_image = inv_image,
+	description = S("Hardware Fire"),
+	drawtype = "firelike",
+	paramtype = "light",
+	paramtype2 = "color",
+	palette = palette,
+	use_texture_alpha = "blend",
+	groups = { dig_immediate = 3, not_in_creative_inventory = 1, abriflame_fire = 1 },
+	is_ground_content = false,
+	sunlight_propagates = true,
+	buildable_to = true,
+	walkable = false,
+	light_source = 14,
+	waving = 1,
+	drop = "",
+	tiles = {
+		{ name = "abriflame_fire_animated.png", animation = fire_animation },
+	},
+	overlay_tiles = {
+		{ name = "abriflame_fire_overlay_animated.png", animation = fire_animation, color = "white" },
+	},
+
+	on_rightclick = function(pos)
+		toggle_smoke(pos)
+	end,
+
+	on_destruct = function(pos)
+		stop_smoke(pos)
+		core.sound_play("fire_extinguish_flame", {
+			pos = pos,
+			max_hear_distance = 5,
+			gain = 0.25,
+		})
+	end,
+})
+
+local color_to_index = {}
+local oldnodes = {}
+for k, v in ipairs(abriglass.glass_list) do
+	color_to_index[v[1]] = k - 1
+	table.insert(oldnodes, "abriflame:" .. v[1] .. "_fire")
+end
+
+core.register_lbm({
+	label = "abriflame: convert old fire",
+	name = "abriflame:fire_convert",
+	nodenames = oldnodes,
+	run_at_every_load = false,
+	action = function(pos, node)
+		local color = node.name:split(":")[2]:split("_")[1]
+		core.swap_node(pos, { name = "abriflame:fire_hardware", param2 = color_to_index[color] })
+		local meta = core.get_meta(pos)
+		migrate_meta(meta)
+		if meta:get_int("smoke_enabled") == 1 then
+			start_smoke(pos)
+		end
+	end,
+})
 
 if core.features.particlespawner_tweenable then
 	core.register_abm({
@@ -148,10 +171,8 @@ if core.features.particlespawner_tweenable then
 		chance = 1,
 		catch_up = false,
 		action = function(pos, node)
-			local color = node.name:split(":")[2]:split("_")[1]
-			if color == "frosted" then
-				color = "white"
-			end
+			local colorinfo = abriglass.glass_list[node.param2 + 1]
+			local color = colorinfo and ("#" .. colorinfo[3]) or "white"
 			core.add_particlespawner({
 				pos = {
 					min = vector.add(pos, vector.new(-0.5, -0.5, -0.5)),
@@ -239,20 +260,20 @@ core.override_item("fire:flint_and_steel", {
 			namesplit = nodesplit[2]:split("_")
 		end
 
-		local fire
+		local index
 		if
 			nodesplit[1] == "abriglass"
 			and #namesplit == 3
 			and namesplit[1] == "stained"
 			and namesplit[3] ~= "hardware"
 		then
-			fire = "abriflame:" .. namesplit[3] .. "_fire"
-		elseif abriglass.glass_list and node == "abriglass:stained_glass_hardware" and param2 < #abriglass.glass_list then
-			fire = "abriflame:" .. abriglass.glass_list[param2 + 1][1] .. "_fire"
+			index = color_to_index[namesplit[3]]
+		elseif node == "abriglass:stained_glass_hardware" and abriglass.glass_list[param2 + 1] then
+			index = param2
 		end
 
-		if fire and core.registered_nodes[fire] then
-			core.set_node(pos, { name = fire })
+		if index then
+			core.set_node(pos, { name = "abriflame:fire_hardware", param2 = index })
 		end
 
 		return old_on_use(itemstack, user, pointed_thing)
