@@ -60,7 +60,7 @@ local flame_types = {
 	frosted = S("Frosted"),
 }
 
-for f, d in ipairs(flame_types) do
+for f, d in pairs(flame_types) do
 	core.register_node("abriflame:" .. f .. "_fire", {
 		inventory_image = f .. "_fire_inv.png",
 		wield_image = f .. "_fire_inv.png",
@@ -200,17 +200,20 @@ core.override_item("fire:flint_and_steel", {
 			namesplit = nodesplit[2]:split("_")
 		end
 
+		local fire
 		if
 			nodesplit[1] == "abriglass"
 			and #namesplit == 3
 			and namesplit[1] == "stained"
 			and namesplit[3] ~= "hardware"
 		then
-			core.set_node(pos, { name = "abriflame:" .. namesplit[3] .. "_fire" })
+			fire = "abriflame:" .. namesplit[3] .. "_fire"
+		elseif abriglass.glass_list and node == "abriglass:stained_glass_hardware" and param2 < #abriglass.glass_list then
+			fire = "abriflame:" .. abriglass.glass_list[param2 + 1][1] .. "_fire"
 		end
 
-		if abriglass.glass_list and node == "abriglass:stained_glass_hardware" and param2 < #abriglass.glass_list then
-			core.set_node(pos, { name = "abriflame:" .. abriglass.glass_list[param2 + 1][1] .. "_fire" })
+		if fire and core.registered_nodes[fire] then
+			core.set_node(pos, { name = fire })
 		end
 
 		return old_on_use(itemstack, user, pointed_thing)
