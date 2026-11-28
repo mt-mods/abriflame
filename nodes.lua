@@ -1,25 +1,28 @@
 local S = core.get_translator(core.get_current_modname())
 
-local function smoke(pos, enable)
-	local meta = core.get_meta(pos)
-	local handler = meta:get_int("sound")
-	local particle = meta:get_int("smoke")
+local active_smoke = {}
 
-	if particle ~= 0 or enable ~= true then
-		if handler then
-			core.sound_stop(handler)
-		end
-		core.delete_particlespawner(particle)
-		meta:set_int("smoke", 0)
-		meta:set_int("sound", 0)
-		return
+local function stop_smoke(pos)
+	local hash = core.hash_node_position(pos)
+	local active = active_smoke[hash]
+	if active then
+		core.sound_stop(active.sound)
+		core.delete_particlespawner(active.particle)
+		active_smoke[hash] = nil
+	end
+end
+
+local function start_smoke(pos)
+	local hash = core.hash_node_position(pos)
+	if active_smoke[hash] then
+		return true
 	end
 
-	if core.get_node({ x = pos.x, y = pos.y + 1, z = pos.z }).name ~= "air" or particle ~= 0 then
-		return
+	if core.get_node({ x = pos.x, y = pos.y + 1, z = pos.z }).name ~= "air" then
+		return false
 	end
 
-	particle = core.add_particlespawner({
+	local particle = core.add_particlespawner({
 		amount = 4,
 		time = 0,
 		collisiondetection = true,
@@ -36,15 +39,51 @@ local function smoke(pos, enable)
 		texture = "smoke_particle.png",
 	})
 
-	handler = core.sound_play("fire_small", {
+	local handler = core.sound_play("fire_small", {
 		pos = pos,
 		max_hear_distance = 5,
 		loop = true,
 	})
 
-	meta:set_int("smoke", particle)
-	meta:set_int("sound", handler)
+	active_smoke[hash] = { particle = particle, sound = handler }
+	return true
 end
+
+local function migrate_meta(meta)
+	if meta:get_string("smoke") ~= "" or meta:get_string("sound") ~= "" then
+		if meta:get_int("smoke") ~= 0 then
+			meta:set_int("smoke_enabled", 1)
+		end
+		meta:set_string("smoke", "")
+		meta:set_string("sound", "")
+	end
+end
+
+local function toggle_smoke(pos)
+	local meta = core.get_meta(pos)
+	migrate_meta(meta)
+
+	if active_smoke[core.hash_node_position(pos)] then
+		stop_smoke(pos)
+		meta:set_string("smoke_enabled", "")
+	elseif start_smoke(pos) then
+		meta:set_int("smoke_enabled", 1)
+	end
+end
+
+core.register_lbm({
+	label = "Restore abriflame smoke",
+	name = "abriflame:restore_smoke",
+	nodenames = { "group:abriflame_fire" },
+	run_at_every_load = true,
+	action = function(pos)
+		local meta = core.get_meta(pos)
+		migrate_meta(meta)
+		if meta:get_int("smoke_enabled") == 1 then
+			start_smoke(pos)
+		end
+	end,
+})
 
 -- flame types
 local flame_types = {
@@ -88,11 +127,11 @@ for f, d in pairs(flame_types) do
 		},
 
 		on_rightclick = function(pos)
-			smoke(pos, true)
+			toggle_smoke(pos)
 		end,
 
 		on_destruct = function(pos)
-			smoke(pos, false)
+			stop_smoke(pos)
 			core.sound_play("fire_extinguish_flame", {
 				pos = pos,
 				max_hear_distance = 5,
