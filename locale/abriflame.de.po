@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-08-28 17:46-0500\n"
-"PO-Revision-Date: 2026-12-07 00:55+0000\n"
+"PO-Revision-Date: 2026-12-07 05:55+0000\n"
 "Last-Translator: Wuzzy <Wuzzy@disroot.org>\n"
 "Language-Team: German <https://translate.luanti.ch/projects/mt-mods/"
 "abriflame/de/>\n"
@@ -21,15 +21,15 @@ msgstr ""
 
 #: nodes.lua:51
 msgid "Green"
-msgstr "Grünes"
+msgstr "Grüne"
 
 #: nodes.lua:52
 msgid "Yellow"
-msgstr "Gelbes"
+msgstr "Gelbe"
 
 #: nodes.lua:53
 msgid "Black"
-msgstr "Schwarzes"
+msgstr "Schwarze"
 
 #: nodes.lua:54
 msgid "Orange"
@@ -37,7 +37,7 @@ msgstr "Orange"
 
 #: nodes.lua:55
 msgid "Cyan"
-msgstr "Türkises"
+msgstr "Türkise"
 
 #: nodes.lua:56
 msgid "Magenta"
@@ -49,11 +49,11 @@ msgstr "Lilanes"
 
 #: nodes.lua:58
 msgid "Blue"
-msgstr "Blaues"
+msgstr "Blaue"
 
 #: nodes.lua:59
 msgid "Red"
-msgstr "Rotes"
+msgstr "Rote"
 
 #: nodes.lua:60
 msgid "Frosted"
